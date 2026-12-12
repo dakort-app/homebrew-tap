@@ -16,4 +16,19 @@ jobs:
       - run: brew tap dakort-app/tap "$PWD"
       - run: brew install dakort-app/tap/dakort
       - run: dakort -version
+      # And that the installed binary serves, as the Scoop test checks on
+      # Windows: running is not answering (2026-12-12).
+      - name: dakort answers on 127.0.0.1:3009
+        run: |
+          dakort -addr 127.0.0.1:3009 -tailscale=false -data "$RUNNER_TEMP/dakort-test" &
+          pid=$!
+          code=000
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3009/ || true)
+            [ "$code" != 000 ] && break
+            sleep 0.5
+          done
+          kill "$pid"
+          echo "http $code"
+          [ "$code" != 000 ] || { echo "::error::dakort did not answer on 127.0.0.1:3009"; exit 1; }
       - run: brew uninstall --cask dakort
